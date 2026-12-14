@@ -1087,43 +1087,43 @@ select {
 
 @media (max-width: 800px) {
   .workspace-toggle {
-    display: block;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
     min-height: 44px;
-    padding: 8px 16px;
+    padding: 0;
     border: 0;
-    background: var(--blue);
-    color: #fff;
-    text-align: left;
-    font: inherit;
-    font-weight: 700;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--blue);
     cursor: pointer;
   }
 
-  .workspace-toggle::after {
-    content: "+";
-    float: right;
+  .workspace-toggle:hover,
+  .workspace-toggle[aria-expanded="true"] {
+    background: #e8f0fb;
   }
 
-  .workspace-toggle[aria-expanded="true"]::after {
-    content: "−";
-  }
-
-  .workspace-toggle[aria-expanded="false"] + .side {
+  .top:has(.workspace-toggle[aria-expanded="false"]) + .shell .side {
     display: none;
   }
 
   .side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: fixed;
+    inset: 60px auto 0 0;
+    z-index: 4;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    width: min(275px, 86vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 8px 0 24px #10265a35;
   }
 
-  .side h6,
   .side .admin-links {
-    grid-column: 1 / -1;
-  }
-
-  .side .admin-links {
-    margin-left: 0;
+    flex-basis: auto;
+    flex-direction: column;
   }
 
   .assignment-layout {
@@ -1169,5 +1169,11 @@ select {
   .pl .ev {
     padding: 1px;
     font-size: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .top .app {
+    display: none;
   }
 }

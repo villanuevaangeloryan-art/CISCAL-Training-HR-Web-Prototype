@@ -40,6 +40,7 @@ const modules = [
   ['pay','Pay & Benefits','pay',['hr','employee']],
   ['recruitment','Recruitment','search',['hr']],
   ['engagement','Engagement','heart',['hr','manager','employee']],
+  ['skills','Skills & certifications','training',['hr','manager','employee']],
   ['lifecycle','Onboarding & Offboarding','check',['hr','manager']],
   ['reports','Reports','report',['hr']],
   ['policies','Policies','report',['hr','manager','employee']],
@@ -47,7 +48,7 @@ const modules = [
 ];
 const navGroups = [
   ['Workspace',['overview','people','leave','performance']],
-  ['People operations',['pay','recruitment','engagement','lifecycle']],
+  ['People operations',['pay','recruitment','engagement','lifecycle','skills']],
   ['Governance',['reports','policies','settings']],
   ['Connected module',['training']]
 ];
@@ -60,11 +61,11 @@ const companies = [
 const years = [2024, 2025, 2026];
 const sites = [
   {id:'sydney', company:'ciscal', name:'Sydney', headcount:[108,118,128], average:[108,119,129], exits:[13,17,15],
-    operations:{headcount:[70,76,83],average:[69,77,84],exits:[9,11,10]}},
+    hires:[16,27,25],operations:{headcount:[70,76,83],average:[69,77,84],exits:[9,11,10],hires:[11,17,17]}},
   {id:'newcastle', company:'ciscal', name:'Newcastle', headcount:[58,62,68], average:[58,61,69], exits:[8,10,9],
-    operations:{headcount:[39,41,46],average:[38,41,46],exits:[5,7,6]}},
+    hires:[10,14,15],operations:{headcount:[39,41,46],average:[38,41,46],exits:[5,7,6],hires:[7,9,11]}},
   {id:'brisbane', company:'harbour', name:'Brisbane', headcount:[44,48,52], average:[44,45,52], exits:[8,7,7],
-    operations:{headcount:[25,28,31],average:[25,27,31],exits:[5,4,4]}}
+    hires:[12,11,11],operations:{headcount:[25,28,31],average:[25,27,31],exits:[5,4,4],hires:[7,7,7]}}
 ];
 const staff = {
   AR:{name:'Alex Rivera',site:'sydney',job:'Calibration Technician',department:'Operations'},
@@ -103,16 +104,58 @@ const requests = [
   ['JS', '2026-12-24', 'Pending'],
   ['CH', '2027-01-06', 'Pending'],
   ['JC', '2027-01-06', 'Pending']
-];
+].map(([person,start,status],index)=>({id:`sample-${index}`,person,start,end:start,status,type:'Annual leave'}));
+const demoKey = 'ciscal-hr-pilot-v1';
+const demo = {leave:requests, reviews:[], birthdayOptIn:false, acknowledgements:[]};
+try {
+  const saved = JSON.parse(localStorage.getItem(demoKey));
+  if (Array.isArray(saved?.leave)) demo.leave = saved.leave;
+  if (Array.isArray(saved?.reviews)) demo.reviews = saved.reviews;
+  if (Array.isArray(saved?.acknowledgements)) demo.acknowledgements = saved.acknowledgements;
+  demo.birthdayOptIn = saved?.birthdayOptIn === true;
+} catch { /* Use the seed data when browser storage is unavailable. */ }
+let workflowNotice = '';
+function saveDemo(message) {
+  try {
+    localStorage.setItem(demoKey,JSON.stringify(demo));
+    workflowNotice = message;
+  } catch {
+    workflowNotice = message + ' Browser storage is unavailable, so the change lasts until refresh.';
+  }
+  render();
+  $('#workflow-notice').focus();
+}
+const approvedLeave = () => leave.concat(demo.leave.filter(item=>item.status==='Approved')
+  .map(({person,start,end})=>[person,start,end]));
+const personalBalance = () => 12 - demo.leave.filter(item=>item.person==='AR'&&item.status==='Approved'&&item.type==='Annual leave')
+  .reduce((days,item)=>days+(item.days||1),0);
+const approvers = {sydney:'Taylor Reeves',newcastle:'Morgan Blake',brisbane:'Jamie Carter'};
+const holidays = Object.fromEntries(sites.map(location=>[location.id,['2026-12-25','2026-12-28','2027-01-01']]));
+function businessDays(start,end,location) {
+  const scheduledHolidays = holidays[location];
+  const day = new Date(`${start}T12:00:00`);
+  let days = 0;
+  for (; dateKey(day)<=end; day.setDate(day.getDate()+1)) {
+    if (day.getDay()!==0&&day.getDay()!==6&&!scheduledHolidays.includes(dateKey(day))) days++;
+  }
+  return days;
+}
 const milestones = [
   {person:'TR',date:'2026-12-15',label:'Work anniversary · 5 years',icon:'star'},
   {person:'MB',date:'2026-12-20',label:'Work anniversary · 10 years',icon:'star'},
-  {person:'JC',date:'2026-12-28',label:'Birthday',icon:'cake'}
+  {person:'JC',date:'2026-12-28',label:'Birthday',icon:'cake'},
+  {person:'AR',date:'2026-12-30',label:'Birthday',icon:'cake'}
 ];
 const due = [
   {course:'Workplace Health and Safety',date:'2026-12-18',site:'sydney'},
   {course:'Privacy and Data Protection',date:'2026-12-22',site:'newcastle'},
   {course:'Code of Conduct',date:'2026-12-31',site:'brisbane'}
+];
+const jobVacancies = [
+  ['sydney','REQ-024','Calibration Technician','Taylor Reeves','Interview','Complete interview scorecards'],
+  ['newcastle','REQ-025','Service Technician','Morgan Blake','Offer approval','Confirm offer approval'],
+  ['brisbane','REQ-026','Quality Analyst','Jamie Carter','Vacancy approval','Confirm headcount and budget'],
+  ['sydney','REQ-019','Service Coordinator','Taylor Reeves','Offer accepted','Assign new starter checklist']
 ];
 
 const option = (value, label) => `<option value="${value}">${label}</option>`;
@@ -142,10 +185,19 @@ function signedInTraining() {
 function panel(title, body, intro = '') {
   return `<section class="panel"><h2>${title}</h2>${intro ? `<p class="module-intro">${intro}</p>` : ''}${body}</section>`;
 }
-function table(headers, rows) {
+function table(headers, rows, searchLabel = '', statusColumn = -1) {
   if (!rows.length) return '<p class="empty-state">No sample records match this view.</p>';
-  return `<div class="table-wrap" role="region" aria-label="HR table" tabindex="0"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(row => `<tr>${row.map(value => `<td>${value}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const statuses = [...new Set(rows.map(row => row[statusColumn]))].filter(Boolean).sort();
+  const controls = searchLabel ? `<div class="record-filters">
+    <label>${searchLabel}<input type="search" data-record-search placeholder="${searchLabel}"></label>
+    ${statuses.length ? `<label>${headers[statusColumn]}<select data-record-status>
+      <option value="">All</option>${statuses.map(status => option(status,status)).join('')}
+    </select></label>` : ''}
+    <span class="record-count" role="status">${rows.length} ${rows.length===1 ? 'record' : 'records'}</span>
+    </div>` : '';
+  return `<div data-record-list>${controls}<div class="table-wrap" role="region" aria-label="${searchLabel || 'HR records'}" tabindex="0"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row => `<tr data-status="${row[statusColumn] || ''}">${row.map((value,index) => `<td>${index===statusColumn ? `<span class="record-badge">${value}</span>` : value}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    ${searchLabel ? '<p class="empty-state" data-record-empty hidden>No records match your search or filter.</p>' : ''}</div>`;
 }
 function metric(title, value, glyph, trend = '', neutral = false) {
   return `<section class="panel metric">${tile(glyph)}<div><h2>${title}</h2><strong>${value}</strong></div>
@@ -162,7 +214,7 @@ function workforce(year = 2026, department = '') {
   const turnover = years.map((year, index) => {
     const exits = sum('exits',index);
     const average = sum('average',index);
-    return {year,exits,average,rate:average ? 100 * exits / average : null};
+    return {year,hires:sum('hires',index),exits,average,rate:average ? 100 * exits / average : null};
   }).slice(0,period + 1);
   const active = sum('headcount',period);
   const prior = period > 0 ? sum('headcount',period - 1) : null;
@@ -180,7 +232,7 @@ function leaveCalendar() {
   const month = calendarMonth.getMonth();
   const offset = (new Date(year, month, 1).getDay() + 6) % 7;
   const days = new Date(year, month + 1, 0).getDate();
-  const entries = leave.filter(([id]) => inScope(staff[id].site));
+  const entries = approvedLeave().filter(([id]) => inScope(staff[id].site));
   const cells = Array.from({length:days}, (_, index) => {
     const date = dateKey(new Date(year, month, index + 1));
     const absent = entries.filter(([, start, end]) => start <= date && end >= date);
@@ -212,7 +264,8 @@ function leaveCalendar() {
   </section>`;
 }
 function milestonePanel() {
-  const items = milestones.filter(item => inScope(staff[item.person].site) && item.date >= dateKey(snapshot));
+  const items = milestones.filter(item => inScope(staff[item.person].site) && item.date >= dateKey(snapshot)
+    && (item.person!=='AR'||demo.birthdayOptIn));
   return panel('Upcoming milestones', items.length ? `<ul class="item-list">${items.map(item =>
     `<li><div class="item">${tile(item.icon, item.icon === 'cake' ? 'purple' : '')}<div>
       <strong>${staff[item.person].name}</strong><p>${item.label}</p></div><time class="item-tag" datetime="${item.date}">${shortDate(item.date)}</time></div></li>`).join('')}</ul>`
@@ -238,15 +291,15 @@ function turnoverChart(data) {
 function overview() {
   if (view.value === 'employee') {
     return `<div class="dashboard"><div class="kpis">
-      ${metric('Leave balance','12 days','calendar')}${metric('Leave requests','1','check')}
-      ${metric('Review requests','1','chart')}${metric('Training due','1','training')}
+      ${metric('Leave balance',`${personalBalance()} days`,'calendar')}${metric('Pending leave',demo.leave.filter(item=>item.person==='AR'&&item.status==='Pending').length,'check')}
+      ${metric('Review requests',1+demo.reviews.length,'chart')}${metric('Training due',due.filter(item=>inScope(item.site)).length,'training')}
       </div><div class="overview-main">${personalTasks()}${trainingPanel()}</div>
-      <div class="overview-bottom">${leaveCalendar()}${milestonePanel()}</div></div>`;
+      <div class="overview-bottom">${leaveCalendar()}${announcements()}</div></div>`;
   }
   const data = workforce();
-  const pending = requests.filter(([id,,status]) => inScope(staff[id].site) && status === 'Pending').length;
+  const pending = demo.leave.filter(item=>inScope(staff[item.person].site)&&item.status==='Pending').length;
   const date = dateKey(snapshot);
-  const away = leave.filter(([id,start,end]) => inScope(staff[id].site) && start <= date && end >= date).length;
+  const away = approvedLeave().filter(([id,start,end]) => inScope(staff[id].site) && start <= date && end >= date).length;
   const [, last, current] = data.turnover;
   const change = last.rate === null || current.rate === null ? null : current.rate - last.rate;
   const hr = view.value === 'hr';
@@ -262,9 +315,15 @@ function overview() {
 }
 
 function requestPanel() {
-  const rows = requests.filter(([id]) => inScope(staff[id].site) && (view.value !== 'employee' || id === 'AR'));
-  return panel(view.value === 'employee' ? 'My leave requests' : 'Leave requests', table(
-    ['Employee','Requested date','Status'], rows.map(([id,date,status]) => [staff[id].name,shortDate(date,true),status])));
+  const personal = view.value==='employee';
+  const rows = demo.leave.filter(item=>inScope(staff[item.person].site)&&(!personal||item.person==='AR'));
+  return panel(personal ? 'My leave requests' : 'Leave requests', table(
+    ['Employee','From','Through','Approver','Status',personal?'Type':'Decision'],
+    rows.map(item=>[staff[item.person].name,shortDate(item.start,true),shortDate(item.end,true),approvers[staff[item.person].site],item.status,
+      personal?item.type:item.status==='Pending' ? `<div class="record-actions">
+        <button type="button" data-leave-request="${item.id}" data-decision="Approved">Approve</button>
+        <button type="button" data-leave-request="${item.id}" data-decision="Declined">Decline</button></div>` : 'Recorded'
+    ]),'Search leave requests',4));
 }
 function personalTasks() {
   return panel('My tasks', `<ul class="item-list">
@@ -273,72 +332,187 @@ function personalTasks() {
     <li><a class="item" href="${signedInTraining()}">${tile('training')}<div><strong>Start training</strong><p>Open Staff Training</p></div>${icon('right')}</a></li>
     </ul>`);
 }
-function people() {
-  const rows = Object.values(staff).filter(person => inScope(person.site));
-  return panel('Employee directory', table(['Name','Company','Site','Department','Job title'], rows.map(person =>
-    [person.name,siteCompany(person.site),siteName(person.site),person.department,person.job])), 'Fictional employee records for the selected companies and sites.');
+function people(id) {
+  if (id) {
+    const person = Object.hasOwn(staff,id) ? staff[id] : null;
+    if (!person || !inScope(person.site)) return panel('Employee record unavailable','<a class="text-link" href="#/people">Return to directory</a>');
+    const hireSite = id==='JS' ? 'sydney' : person.site;
+    const history = [['Hire','12 Jun 2025',siteCompany(hireSite),siteName(hireSite),approvers[hireSite]]];
+    if (id==='JS') history.unshift(['Site transfer','1 Jul 2026','CISCAL','Sydney → Newcastle','Morgan Blake']);
+    return `<div class="module-stack"><a class="text-link" href="#/people">← Employee directory</a>
+      ${panel(person.name,table(['Employee ID','Company','Site','Department','Job title','Reporting manager'],
+        [[`HR-${id}`,siteCompany(person.site),siteName(person.site),person.department,person.job,approvers[person.site]]]))}
+      ${panel('Employment history',table(['Event','Effective date','Company','Site','Reports to'],history))}
+      ${view.value==='hr'?panel('Restricted HR documents',table(['Document','Effective date','Access'],
+        [['Employment agreement','12 Jun 2025','HR only'],['Position description','12 Jun 2025','HR only']]),
+        'Sample document register.'):''}</div>`;
+  }
+  const rows = Object.entries(staff).filter(([,person])=>inScope(person.site));
+  return panel('Employee directory', table(['Name','Employee ID','Company','Site','Department','Job title'],rows.map(([id,person])=>
+    [`<a class="text-link" href="#/people/${id}">${person.name}</a>`,`HR-${id}`,siteCompany(person.site),siteName(person.site),person.department,person.job]),
+    'Search employees'), 'Fictional employee records for the selected companies and sites.');
 }
 function timeAndLeave() {
   const personal = view.value === 'employee';
-  return `<div class="module-stack">${personal ? metric('My leave balance','12 days','calendar','As of 14 Dec 2026',true) : ''}
-    ${personal ? panel('Request leave',`<div class="preview-fields"><label>Start date<input type="date"></label><label>End date<input type="date"></label>
-      <label>Leave type<select><option>Annual leave</option><option>Personal leave</option></select></label></div>`,
-      'Preview only. Requests are not submitted.') : ''}
+  return `<div class="module-stack">${personal ? metric('My annual leave balance',`${personalBalance()} days`,'calendar','Includes approved demo requests',true) : ''}
+    ${personal ? panel('Request leave',`<form id="leave-request" class="preview-fields">
+      <label>Start date<input name="start" type="date" min="${dateKey(snapshot)}" max="2027-01-31" required></label>
+      <label>End date<input name="end" type="date" min="${dateKey(snapshot)}" max="2027-01-31" required></label>
+      <label>Leave type<select name="type"><option>Annual leave</option><option>Personal leave</option></select></label>
+      <button type="submit" class="action-link">Submit request</button><p class="form-feedback" role="alert"></p></form>`,
+      'The demo accepts requests through 31 January 2027. The shared calendar shows names and approved dates only.') : ''}
     ${leaveCalendar()}${requestPanel()}
-    ${personal ? '' : panel('Attendance & payroll handoff',table(['Site','Timesheet source','Approval status','Holiday calendar'],
-      scopedSites().map(location => [location.name,'Job-system import','Sample period ready for review',`${location.name} site holidays`])))}</div>`;
+    ${panel('Site holidays',table(['Site','Date'],scopedSites().flatMap(location=>holidays[location.id].map(date=>[location.name,shortDate(date,true)]))))}
+    ${personal ? panel('Leave accruals',table(['Period','Credit','Balance before new requests'],[['December 2026','1.67 days','12 days']]))
+      : panel('Attendance & payroll handoff',table(['Site','Timesheet source','Attendance review','Correction owner','Payroll export'],
+        scopedSites().map(location=>[location.name,'Job-system import','1–14 December available','Site manager','Ready for review']),'Search attendance imports'))}</div>`;
 }
 function performance() {
   const reviews = [
     ['AR','2026 annual review','Requested','Manager review pending'],
     ['LM','2026 annual review','In review','Self-assessment submitted'],
     ['JS','2026 development review','Released','Development plan available'],
-    ['JC','2026 annual review','Scheduled','Scheduled for 18 Dec 2026']
+    ['JC','2026 annual review','Scheduled','Scheduled for 18 Dec 2026'],
+    ...demo.reviews.map(item=>['AR',item.type,'Requested',shortDate(item.date,true)])
   ];
   const personal = view.value === 'employee';
   const rows = reviews.filter(([id]) => inScope(staff[id].site) && (!personal || id === 'AR'))
     .map(([id,...review]) => [staff[id].name,...review]);
   const releasedReview = panel('Released evaluation', '<p class="module-intro">2025 annual review for Alex Rivera.</p><p class="module-intro"><a class="text-link" download="alex-rivera-sample-evaluation.txt" href="data:text/plain;charset=utf-8,Sample%20evaluation%0AEmployee%3A%20Alex%20Rivera%0ACycle%3A%202025%20annual%20review%0AResult%3A%20Meets%20expectations%0AGoal%3A%20Complete%20refresher%20training.">Download sample result</a></p>');
-  return `<div class="module-stack">${personal ? panel('Request a review',`<div class="preview-fields">
-    <label>Review type<select><option>Development review</option><option>Annual review</option></select></label>
-    <label>Preferred date<input type="date"></label></div>`,'Preview only. Requests are not submitted.') : ''}
-    ${panel(personal ? 'My reviews' : 'Review cycle',table(['Employee','Review','Stage','Next step'],rows))}
-  ${personal ? releasedReview : panel('Review templates',table(['Role template','Includes'],[['Operations','Self-assessment, manager evaluation, safety goals'],['Team lead','Team development goals and manager evaluation']]))}</div>`;
+  return `<div class="module-stack">${personal ? panel('Request a review',`<form id="review-request" class="preview-fields">
+    <label>Review type<select name="type"><option>Development review</option><option>Annual review</option></select></label>
+    <label>Preferred date<input type="date" name="date" min="${dateKey(snapshot)}" required></label>
+    <button type="submit" class="action-link">Submit request</button><p class="form-feedback" role="alert"></p></form>`) : ''}
+    ${panel(personal ? 'My reviews' : 'Review cycle',table(['Employee','Review','Stage','Next step'],rows,'Search reviews',2))}
+  ${personal ? releasedReview : panel('Review templates',table(['Role template','Includes'],[['Operations','Self-assessment, manager evaluation, safety goals'],['Team lead','Team development goals and manager evaluation']]))}
+  ${panel(personal?'My goals and development plan':'Review milestones',table(['Milestone','Evidence','Next step'],personal?
+    [['Complete safety refresher','Course completion','Discuss results at next review']]:
+    [['Self-assessment','Employee reflection','Submit before manager review'],['Manager evaluation','Role scorecard','Release after sign-off'],['Development plan','Agreed goals','Check progress next quarter']]))}</div>`;
 }
 function pay() {
-  const personal = view.value === 'employee';
-  return `<div class="module-stack">${panel(personal ? 'My pay & benefits' : 'Pay review approvals',
-    personal ? table(['Item','Sample status'],[['December payslip','Available in the payroll system'],['Health benefits','Enrolled'],['Employee assistance','Eligible']])
-      : table(['Site','Pay change','Approval'],scopedSites().map(location => [location.name,'Annual salary and allowance review','Awaiting payroll sign-off'])),
-    'Payroll calculates and issues pay. This preview uses fictional statuses.')}</div>`;
+  if (view.value === 'employee') {
+    return `<div class="module-stack">
+      <div class="module-columns">${metric('Next pay date','23 Dec','calendar')}${metric('Active benefits','2','heart')}</div>
+      ${panel('My payslips',table(['Pay period','Pay date','Availability'],[
+        ['1–15 Dec 2026','16 Dec 2026','Available in payroll'],['16–30 Nov 2026','2 Dec 2026','Available in payroll']
+      ],'Search payslips',2),'Payslips are issued by the payroll system.')}
+      ${panel('My benefits',table(['Benefit','Coverage','Status'],[
+        ['Health plan','Employee only','Enrolled'],['Employee assistance','Employee and household','Active'],['Wellbeing allowance','Annual allowance','Eligible']
+      ],'Search benefits',2))}
+    </div>`;
+  }
+  const changes = [
+    ['PAY-1042','AR','Annual salary review','1 Jan 2027','Taylor Reeves','Pending HR approval'],
+    ['PAY-1039','LM','Certification allowance','23 Dec 2026','Taylor Reeves','Ready for payroll'],
+    ['PAY-1031','JS','Site allowance','23 Dec 2026','Morgan Blake','Ready for payroll'],
+    ['PAY-1022','MW','Annual salary review','9 Dec 2026','Jamie Carter','Processed']
+  ].filter(([,person]) => inScope(staff[person].site));
+  const enrolledSites = scopedSites().map(location => [location.name,'Health plan & employee assistance','Active','People team']);
+  return `<div class="module-stack">
+    <div class="module-columns">
+      ${metric('Pending HR approval',changes.filter(row=>row[5]==='Pending HR approval').length,'check')}
+      ${metric('Ready for payroll',changes.filter(row=>row[5]==='Ready for payroll').length,'pay')}
+    </div>
+    ${panel('Pay change approvals',table(['Reference','Employee','Site','Change','Effective date','Owner','Status'],
+      changes.map(([ref,person,...details])=>[ref,staff[person].name,siteName(staff[person].site),...details]),'Search pay changes',6),
+      'Fictional pay records. Payroll calculates and issues payments.')}
+    ${panel('Salary & allowance history',table(['Employee','Site','Component','Effective date','Fictional amount'],
+      [['AR','Base salary','1 Jan 2026','AUD 72,000 / year'],['LM','Certification allowance','1 Jul 2026','AUD 85 / fortnight'],
+        ['JS','Site allowance','1 Jul 2026','AUD 120 / fortnight'],['MW','Base salary','9 Dec 2026','AUD 76,000 / year']]
+        .filter(([id])=>inScope(staff[id].site)).map(([id,...details])=>[staff[id].name,siteName(staff[id].site),...details]),'Search pay history'),
+      'Restricted to the HR demo view.')}
+    <div class="module-columns">
+      ${panel('Benefits by site',table(['Site','Plans','Status','Owner'],enrolledSites,'Search benefits',2))}
+      ${panel('Payroll handoff',table(['Site','Next pay date','Export status'],
+        scopedSites().map(location=>[location.name,'23 Dec 2026',changes.some(row=>staff[row[1]].site===location.id&&row[5]==='Ready for payroll')?'Ready for export':'No queued changes']),'Search payroll handoffs',2))}
+    </div>
+  </div>`;
 }
 function recruitment() {
-  const vacancies = [
-    ['sydney','Calibration Technician','Interview','2 interviews scheduled'],
-    ['newcastle','Service Technician','Offer approval','Hiring manager review'],
-    ['brisbane','Quality Analyst','Vacancy approval','Headcount approval pending']
-  ];
-  return panel('Candidate pipeline', table(['Site','Vacancy','Stage','Next step'],vacancies.filter(([id])=>inScope(id)).map(([id,...row])=>[siteName(id),...row])));
+  const vacancies = jobVacancies.filter(([location])=>inScope(location));
+  const candidates = [
+    ['REQ-024','Riley Quinn','Interview','16 Dec 2026','Scorecard pending'],
+    ['REQ-024','Robin Ellis','Interview','17 Dec 2026','Scorecard pending'],
+    ['REQ-025','Sam Patel','Offer approval','18 Dec 2026','Hiring manager review'],
+    ['REQ-019','Avery Chen','Offer accepted','21 Dec 2026','Ready for onboarding']
+  ].filter(([reference])=>vacancies.some(([,id])=>id===reference));
+  const interviews = candidates.filter(row=>row[2]==='Interview');
+  return `<div class="module-stack">
+    <div class="kpis">
+      ${metric('Open vacancies',vacancies.filter(row=>row[4]!=='Offer accepted').length,'search')}
+      ${metric('Interviews scheduled',interviews.length,'calendar')}
+      ${metric('Offers awaiting approval',candidates.filter(row=>row[2]==='Offer approval').length,'check')}
+      ${metric('Ready for onboarding',candidates.filter(row=>row[2]==='Offer accepted').length,'people')}
+    </div>
+    ${panel('Vacancies',table(['Reference','Vacancy','Site','Hiring manager','Stage','Next step'],
+      vacancies.map(([location,id,title,...details])=>[id,title,siteName(location),...details]),'Search vacancies',4))}
+    ${panel('Job listings',table(['Vacancy','Site','Publication status'],vacancies.map(([location,,title,,stage])=>[
+      title,siteName(location),stage==='Vacancy approval'?'Draft · awaiting approval':stage==='Offer accepted'?'Closed':'Published'
+    ]),'Search job listings',2))}
+    ${panel('Candidate pipeline',table(['Candidate','Vacancy','Stage','Next date','Next step'],
+      candidates.map(([reference,name,...details])=>[name,vacancies.find(([,id])=>id===reference)[2],...details]),'Search candidates',2),
+      'Fictional candidates for the selected companies and sites.')}
+    <div class="module-columns">
+      ${panel('Upcoming interviews',table(['Candidate','Interview date','Scorecard'],interviews.map(([,name,,date,action])=>[name,date,action]),'Search interviews'))}
+      ${panel('Onboarding handoff',table(['Candidate','Start date','Status'],
+        candidates.filter(row=>row[2]==='Offer accepted').map(([,name,,date,action])=>[name,date,action])),
+        '<a class="text-link" href="#/lifecycle">View onboarding checklists</a>')}
+    </div>
+  </div>`;
+}
+function announcements() {
+  return panel('Announcements',table(['Title','Audience'],[['December safety update','All staff'],['2026 engagement survey','All staff']]));
 }
 function engagement() {
-  return `<div class="module-stack">${milestonePanel()}
-    ${panel('Announcements',table(['Title','Audience'],[['December safety update','All staff'],['2026 engagement survey','All staff']]))}
-    ${view.value === 'hr' ? panel('Milestone email settings', table(['Company / Site','Time zone','Greeting templates','Public birthdays'],
-      scopedSites().map(location=>[`${siteCompany(location.id)} / ${location.name}`,location.id==='brisbane'?'Australia/Brisbane':'Australia/Sydney',
-        'Annual birthday and work anniversary','Opt-in only'])), 'Sample configuration. This prototype sends no email.') : ''}</div>`;
+  const zone = location => location==='brisbane'?'Australia/Brisbane':'Australia/Sydney';
+  const scheduled = milestones.filter(item=>inScope(staff[item.person].site)).map(item=>{
+    const location = staff[item.person].site;
+    const kind = item.icon==='cake'?'Birthday':'Work anniversary';
+    return [staff[item.person].name,kind,`${shortDate(item.date,true)} · 09:00`,zone(location),`${item.person}-${kind}-${item.date.slice(0,4)}`,'Queued'];
+  });
+  return `<div class="module-stack">${milestonePanel()}${announcements()}
+    ${panel('Surveys & feedback',table(['Item','Audience','Status'],[['2026 engagement survey','All staff','Open'],['Site improvement feedback','All staff','Ongoing']]))}
+    ${view.value==='employee'?panel('Public birthday recognition',`<form id="birthday-preference" class="preview-fields">
+      <label><span><input type="checkbox" name="opt-in"${demo.birthdayOptIn?' checked':''}> Include my birthday in the shared milestones list</span></label>
+      <button class="action-link" type="submit">Save preference</button></form>`):''}
+    ${view.value==='hr' ? panel('Company greeting templates',table(['Company / Site','Time zone','Birthday template','Anniversary template','Public birthdays'],
+      scopedSites().map(location=>[`${siteCompany(location.id)} / ${location.name}`,zone(location.id),
+        'Happy birthday, {firstName}!','Happy work anniversary, {firstName}!','Opt-in only']),'Search milestone settings')) : ''}
+    ${view.value==='hr'?panel('Scheduled greetings',table(['Employee','Milestone','Local send time','Site time zone','Delivery key','Status'],scheduled,'Search greetings',5),
+      'Annual delivery preview. Each employee, milestone and year has one delivery key. No emails are sent by this prototype.'):''}</div>`;
+}
+function skills() {
+  const records = [
+    ['AR','Calibration fundamentals','Competent','15 Jun 2027'],['AR','Workplace Health and Safety','Refresher due','18 Dec 2026'],
+    ['JS','Privacy and Data Protection','Refresher due','22 Dec 2026'],['JC','Code of Conduct','Assigned','31 Dec 2026']
+  ].filter(([id])=>inScope(staff[id].site)&&(view.value!=='employee'||id==='AR'));
+  return `<div class="module-stack">${trainingPanel()}
+    ${panel('Skills and certification matrix',table(['Employee ID','Employee','Skill','Status','Review / expiry'],records.map(([id,...details])=>[`HR-${id}`,staff[id].name,...details]),'Search skills and certificates',3),
+      'Fictional records. Staff Training owns live catalogue, quizzes, completions and certificates.')}
+    ${panel('Training assignments',table(['Course','Audience','Assigned site','Due date'],due.filter(item=>inScope(item.site)).map(item=>[item.course,'New starters and refresher learners',siteName(item.site),shortDate(item.date,true)]),'Search training assignments'),
+      `<a class="text-link" href="${signedInTraining()}">Open Staff Training</a>`)}</div>`;
 }
 function lifecycle() {
   const tasks = [
-    ['sydney','New starter','Safety induction','Learning team','Due 18 Dec'],
-    ['newcastle','New starter','Equipment and account setup','IT and site lead','In progress'],
-    ['brisbane','Leaver','Asset return and access removal','IT and manager','Pending'],
-    ['sydney','Leaver','Handover and exit interview','Manager and HR','Scheduled']
+    ['sydney','Service Coordinator','New starter','Safety induction','Learning team','Due 18 Dec'],
+    ['newcastle','Service Technician','New starter','Equipment and account setup','IT and site lead','In progress'],
+    ['brisbane','Field Technician','Leaver','Asset return and access removal','IT and manager','Pending'],
+    ['sydney','Calibration Technician','Leaver','Handover and exit interview','Manager and HR','Scheduled']
   ];
-  return panel('Onboarding & offboarding checklists',table(['Site','Workflow','Task','Owner','Status'],
-    tasks.filter(([id])=>inScope(id)).map(([id,...task])=>[siteName(id),...task])));
+  return panel('Onboarding & offboarding checklists',table(['Company','Site','Role','Workflow','Task','Owner','Status'],
+    tasks.filter(([id])=>inScope(id)).map(([id,...task])=>[siteCompany(id),siteName(id),...task]),'Search onboarding and offboarding tasks',6));
 }
 function reports() {
   const data = workforce(reportYear,reportDepartment);
+  const current = data.turnover.at(-1);
+  const prior = data.turnover.at(-2);
+  const change = prior?.rate!=null&&current.rate!=null ? movement(current.rate-prior.rate,'points') : 'Prior-year turnover unavailable';
+  const activity = reportYear===2026&&!reportDepartment
+    ? panel('Operational indicators',table(['Site','Approved absences in December','Training due','Open vacancies'],scopedSites().map(location=>[
+       location.name,approvedLeave().filter(([id,start])=>staff[id].site===location.id&&start.startsWith('2026-12')).length,
+       due.filter(item=>item.site===location.id).length,
+       jobVacancies.filter(([id,,,,stage])=>id===location.id&&stage!=='Offer accepted').length
+      ]),'Search operational indicators'),'December 2026 demo snapshot. Absences count approved bookings, and training due counts assignments.') : '';
   return `<div class="module-stack"><div class="report-filters">
     <label>Department<select id="report-department">
       <option value="">All departments</option>
@@ -348,31 +522,49 @@ function reports() {
     <label>Through year<select id="report-year">${years.map(year=>`<option${year===reportYear?' selected':''}>${year}</option>`).join('')}</select></label>
     </div><div class="module-columns">
     ${metric('Active headcount',data.active,'people',movement(data.growth),data.growth === null || data.growth < 0)}
-    ${metric('Prior-year headcount',data.prior ?? 'Unavailable','people',`14 December ${reportYear - 1}`,true)}</div>
+    ${metric('Prior-year headcount',data.prior ?? 'Unavailable','people',`14 December ${reportYear - 1}`,true)}
+    ${metric('Annual turnover',percent(current.rate),'refresh',change,true)}
+    ${metric('Group exits',current.exits,'people',`Through 14 December ${reportYear}`,true)}</div>
     ${turnoverChart(data.turnover)}
-    ${panel('Reporting periods',table(['Year','Exits','Average active headcount','Turnover'],
-      data.turnover.map(row=>[row.year,row.exits,row.average,percent(row.rate)])),
-    'Turnover counts group exits divided by average active headcount. Site transfers stay separate from exits. Headcount compares 14 December snapshots. Sample records begin in 2024.')}</div>`;
+    ${panel('Reporting periods',table(['Year','Hires','Group exits','Average active headcount','Turnover'],
+      data.turnover.map(row=>[row.year,row.hires,row.exits,row.average,percent(row.rate)]),'Search reporting periods'),
+    'Turnover counts group exits divided by average active headcount. Internal transfers stay separate from exits. Headcount compares 14 December snapshots. Sample records begin in 2024.')}
+    ${activity}
+    ${panel('Data coverage',table(['Dataset','Available history'],[
+      ['Headcount snapshots and turnover inputs','14 December 2024–2026'],['Leave, training and recruitment indicators','December 2026 sample'],
+      ['Monthly headcount and dated hire / exit history','Not yet captured in the demo'],['Training completion and skills reporting','Requires a verified Staff Training employee-ID mapping']
+    ]))}</div>`;
 }
 function policies() {
+  const policies = [['conduct-3','Code of conduct','All companies','3.0'],
+    ...scopedSites().map(location=>[`site-${location.id}-2.1`,'Site safety procedures',location.name,'2.1'])];
   return `<div class="module-stack">${panel('Policy library', table(['Policy','Applies to','Version','Acknowledgement'],
-    [['Code of conduct','All companies','3.0','Required'],...scopedSites().map(location=>['Site safety procedures',location.name,'2.1','Required'])]))}
+    policies.map(([id,...row])=>[...row,view.value==='employee'?
+      (demo.acknowledgements.includes(id)?'Acknowledged':`<button type="button" class="action-link" data-policy="${id}">Acknowledge</button>`):
+      (demo.acknowledgements.includes(id)?'1 recorded':'Required')]),'Search policies'))}
     ${panel('Licence and certification reminders',table(['Site','Reminder','Owner'],
       scopedSites().map(location=>[location.name,'Review certification expiry dates','Training coordinator'])))}</div>`;
 }
 function settings() {
   return `<div class="module-stack">${panel('Companies, sites & approvals',table(['Company','Site','Leave approval','Access scope'],
-    scopedSites().map(location=>[siteCompany(location.id),location.name,'Reporting manager → HR for corrections','Company / site'])))}
+    scopedSites().map(location=>[siteCompany(location.id),location.name,'Reporting manager → HR for corrections','Company / site']),'Search companies and sites'))}
+    ${panel('Group defaults & site overrides',table(['Area','Group default','Site override'],[
+      ['Leave','Manager approval before calendar publication','Site holiday calendar'],['Reviews','Annual review cycle','Templates by role'],
+      ['Access roles','HR, Manager, Employee','Company / site assignment']
+    ]))}
+    ${panel('Leave decision history',table(['Employee','Site','Dates','Decision','Recorded by'],demo.leave.filter(item=>
+      item.status!=='Pending'&&inScope(staff[item.person].site)).map(item=>[staff[item.person].name,siteName(staff[item.person].site),
+      `${shortDate(item.start,true)} – ${shortDate(item.end,true)}`,item.status,item.decidedBy||'Demo reviewer']),'Search decisions',3))}
     ${panel('Integrations',table(['System','Prototype status'],[
       ['Staff Training',`<a class="text-link" href="${trainingSite}">Open Administrator demo</a>`],
       ['Sign-in','Demo view switcher'],['Attendance / job management','Sample import'],['Payroll','Sample export'],['Email','Template preview']
     ]))}</div>`;
 }
 
-const screens = {overview,people,leave:timeAndLeave,performance,pay,recruitment,engagement,lifecycle,reports,policies,settings};
+const screens = {overview,people,leave:timeAndLeave,performance,pay,recruitment,engagement,skills,lifecycle,reports,policies,settings};
 const visibleModules = () => modules.filter(([, , , roles]) => roles.includes(view.value));
 function render() {
-  const requested = location.hash.slice(2);
+  const [requested,detail] = location.hash.slice(2).split('/');
   const available = visibleModules();
   const page = available.find(([key]) => key === requested && key !== 'training') || available[0];
   const [key,label] = page;
@@ -385,13 +577,14 @@ function render() {
       `<a class="nav-link${id === 'training' ? ' nav-connected' : ''}" href="${id === 'training' ? signedInTraining() : `#/${id}`}"${key === id ? ' aria-current="page"' : ''}>
         ${icon(glyph)}<span>${id === 'overview' && view.value === 'employee' ? 'My HR' : name}</span>${id === 'training' ? '<span class="external-arrow" aria-hidden="true">↗</span>' : ''}</a>`).join('')}</div>`;
   }).join('');
-  content.innerHTML = screens[key]();
+  content.innerHTML = `<p id="workflow-notice" class="workflow-notice" tabindex="-1" role="status"${workflowNotice?'':' hidden'}>${workflowNotice}</p>${screens[key](detail)}`;
 }
 
 document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
 company.addEventListener('change', () => { selectedLeaveDay = ''; updateFilters(); render(); });
 site.addEventListener('change', () => { selectedLeaveDay = ''; render(); });
 view.addEventListener('change', () => {
+  workflowNotice = '';
   updateFilters(true);
   calendarMonth = new Date(snapshot.getFullYear(), snapshot.getMonth(), 1);
   selectedLeaveDay = '';
@@ -399,6 +592,31 @@ view.addEventListener('change', () => {
   render();
 });
 content.addEventListener('click', event => {
+  const policy = event.target.closest('[data-policy]');
+  if (policy) {
+    const id = policy.dataset.policy;
+    if (view.value!=='employee'||demo.acknowledgements.includes(id)||
+        (id!=='conduct-3'&&!scopedSites().some(location=>id===`site-${location.id}-2.1`))) return;
+    demo.acknowledgements.push(id);
+    saveDemo('Policy acknowledgement recorded.');
+    return;
+  }
+  const decision = event.target.closest('[data-leave-request]');
+  if (decision) {
+    const request = demo.leave.find(item=>item.id===decision.dataset.leaveRequest);
+    const status = decision.dataset.decision;
+    if (view.value==='employee'||!request||!inScope(staff[request.person].site)||request.status!=='Pending'||!['Approved','Declined'].includes(status)) return;
+    if (status==='Approved'&&request.person==='AR'&&request.type==='Annual leave'&&(request.days||1)>personalBalance()) {
+      workflowNotice = 'This request exceeds the available annual leave balance.';
+      render();
+      $('#workflow-notice').focus();
+      return;
+    }
+    request.status = status;
+    request.decidedBy = view.value==='hr'?'HR demo':approvers[staff[request.person].site];
+    saveDemo(status==='Approved'?'Leave approved. The dates are now on the shared calendar.':'Leave request declined.');
+    return;
+  }
   const absence = event.target.closest('[data-leave-day]');
   if (absence) {
     const day = absence.dataset.leaveDay;
@@ -414,7 +632,67 @@ content.addEventListener('click', event => {
   render();
   content.querySelector(`[data-month="${button.dataset.month}"]`).focus();
 });
+content.addEventListener('submit', event => {
+  const form = event.target;
+  if (!['leave-request','review-request','birthday-preference'].includes(form.id)) return;
+  event.preventDefault();
+  if (view.value!=='employee') return;
+  const data = new FormData(form);
+  if (form.id==='birthday-preference') {
+    demo.birthdayOptIn = data.has('opt-in');
+    saveDemo('Birthday recognition preference saved.');
+    return;
+  }
+  const type = data.get('type');
+  if (form.id==='review-request') {
+    const date = data.get('date');
+    if (!['Development review','Annual review'].includes(type)||!date||date<dateKey(snapshot)) return;
+    if (demo.reviews.some(item=>item.type===type&&item.date===date)) {
+      form.querySelector('.form-feedback').textContent = 'You already requested this review on that date.';
+      return;
+    }
+    demo.reviews.push({type,date});
+    saveDemo('Review request submitted.');
+    return;
+  }
+  const start = data.get('start');
+  const end = data.get('end');
+  const feedback = form.querySelector('.form-feedback');
+  if (!['Annual leave','Personal leave'].includes(type)||!start||!end||start<dateKey(snapshot)||end>'2027-01-31'||end<start) {
+    feedback.textContent = 'Choose a valid start and end date within the demo period.';
+    return;
+  }
+  const days = businessDays(start,end,staff.AR.site);
+  if (!days||(type==='Annual leave'&&days>personalBalance())) {
+    feedback.textContent = days?'This request exceeds your annual leave balance.':'The request must contain at least one working day.';
+    return;
+  }
+  const overlaps = (from,through)=>from<=end&&through>=start;
+  if (approvedLeave().some(([person,from,through])=>person==='AR'&&overlaps(from,through))||
+      demo.leave.some(item=>item.person==='AR'&&item.status==='Pending'&&overlaps(item.start,item.end))) {
+    feedback.textContent = 'You already have approved leave or a pending request for part of this period.';
+    return;
+  }
+  demo.leave.push({id:`leave-${Date.now()}-${demo.leave.length}`,person:'AR',start,end,type,days,status:'Pending'});
+  saveDemo('Leave request submitted for manager approval.');
+});
+function filterRecords(event) {
+  if (!event.target.matches('[data-record-search], [data-record-status]')) return;
+  const list = event.target.closest('[data-record-list]');
+  const terms = list.querySelector('[data-record-search]').value.trim().toLowerCase().split(/\s+/);
+  const status = list.querySelector('[data-record-status]')?.value;
+  let count = 0;
+  for (const row of list.querySelectorAll('tbody tr')) {
+    const text = [...row.cells].map(cell => cell.textContent).join(' ').toLowerCase();
+    row.hidden = (status && row.dataset.status !== status) || !terms.every(term => text.includes(term));
+    if (!row.hidden) count++;
+  }
+  list.querySelector('[data-record-empty]').hidden = count > 0;
+  list.querySelector('.record-count').textContent = `${count} ${count===1 ? 'record' : 'records'}`;
+}
+content.addEventListener('input', filterRecords);
 content.addEventListener('change', event => {
+  filterRecords(event);
   if (event.target.id === 'report-department') reportDepartment = event.target.value;
   else if (event.target.id === 'report-year') reportYear = Number(event.target.value);
   else return;
@@ -425,12 +703,18 @@ const workspaceToggle = $('.workspace-toggle');
 workspaceToggle.addEventListener('click', () => {
   workspaceToggle.setAttribute('aria-expanded', String(workspaceToggle.getAttribute('aria-expanded') === 'false'));
 });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && workspaceToggle.getAttribute('aria-expanded') === 'true' && matchMedia('(max-width: 760px)').matches) {
+    workspaceToggle.setAttribute('aria-expanded','false');
+    workspaceToggle.focus({preventScroll:true});
+  }
+});
 nav.addEventListener('click', event => {
   if (event.target.closest('a') && matchMedia('(max-width: 760px)').matches) {
     workspaceToggle.setAttribute('aria-expanded','false');
     $('#page-title').focus({preventScroll:true});
   }
 });
-addEventListener('hashchange', render);
+addEventListener('hashchange', () => { workflowNotice = ''; render(); });
 updateFilters();
 render();

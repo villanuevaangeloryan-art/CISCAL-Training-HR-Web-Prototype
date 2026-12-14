@@ -268,6 +268,12 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape')hide()});
 document.addEventListener('toggle',e=>{if(e.target.open)e.target.querySelectorAll('.doc-row').forEach((r,i)=>rise(r,{delay:i*50,duration:260}))},true);
 const workspaceToggle=$('.workspace-toggle');
 workspaceToggle.addEventListener('click',()=>workspaceToggle.setAttribute('aria-expanded',String(workspaceToggle.getAttribute('aria-expanded')==='false')));
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&workspaceToggle.getAttribute('aria-expanded')==='true'&&matchMedia('(max-width: 800px)').matches){
+   workspaceToggle.setAttribute('aria-expanded','false');
+   workspaceToggle.focus({preventScroll:true});
+ }
+});
 $('#nav').addEventListener('click',event=>{
  if(event.target.closest('a')&&matchMedia('(max-width: 800px)').matches){
    workspaceToggle.setAttribute('aria-expanded','false');
