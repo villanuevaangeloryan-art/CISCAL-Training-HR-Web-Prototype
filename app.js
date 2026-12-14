@@ -20,7 +20,7 @@ const st={Completed:'ok',Published:'ok',Active:'ok','In progress':'warn',Draft:'
 const B=s=>`<span class="b ${st[s]||'gr'}">${s}</span>`;
 const T=(h,r)=>`<div class="card tw" role="region" aria-label="Training table" tabindex="0"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(c=>`<tr>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const ring=p=>`<div class="ring ${p==100?'full':''}" style="--p:${p}"><span>${p}%</span></div>`;
-const tabs=(base,list,cur)=>`<div class="tabs">${list.map(([k,l])=>`<a href="#/${base}/${k}" class="${k==cur?'on':''}">${l}</a>`).join('')}</div>`;
+const tabs=(base,list,cur)=>`<div class="tabs">${list.map(([k,l])=>`<a href="#/${base}/${k}"${k===cur?' class="on" aria-current="true"':''}>${l}</a>`).join('')}</div>`;
 const head=(t,s)=>`<h1>${t}</h1><p class="lead">${s||''}</p>`;
 const btnA=(l,h)=>`<a class="btn o s" href="${h||'#'}">${l}</a>`;
 
@@ -62,8 +62,10 @@ function trainingHistory(id){
 const lib={'Company policies':[['Code of conduct','POL-HR-003','v2.1','01 Jun 2025'],['Privacy & confidentiality policy','POL-IT-005','v3.0','15 May 2025'],['Workplace behaviour policy','POL-HR-007','v1.4','02 Jun 2025'],['Information security guide','GDE-IT-012','v2.0','20 Jun 2025']],'Safety & wellbeing':[['Emergency procedures','POL-SF-001','v1.2','10 Apr 2025']],'Operations & procedures':[['Calibration workflow','PRO-OP-010','v4.0','03 Mar 2025']],'Forms & templates':[['Nonconformance report','FRM-QA-002','v1.1','21 Jan 2025']]};
 
 const jr=[['Daily operations checklist','Knowledge check','20 Jun 2025','Completed'],['Quality & service standards','Observation','21 Jun 2025','Completed'],['Systems & data accuracy','Knowledge check','24 Jun 2025','Completed'],['Workflow coordination','Practical task','05 Jul 2025','Not started'],['Escalations & handover','Scenario','05 Jul 2025','Not started']];
-const NAV=[['dashboard','Dashboard'],['profile','My Profile'],['company','Company'],['safety','Safety'],['myjob','My Job'],['practice','Practice'],['library','Library'],['records','Records'],['team','My Team','Manager'],['admin','Admin','Administrator']];
+const NAV=[['dashboard','Dashboard'],['profile','My Profile'],['training','Learnings'],['practice','Practice'],['library','Library'],['records','Records'],['team','My Team','Manager'],['admin','Admin','Administrator']];
+const trainingTabs=[['company','Company'],['safety','Safety'],['myjob','My Job']];
 const iconPaths={
+ training:'M2 9l10-5 10 5-10 5z M6 11v6c3 3 9 3 12 0v-6 M22 9v7',
  dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  profile:'M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0z M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2',
  company:'M4 21h16 M6 21V3h10v18 M16 9h3v12 M9 7h4 M9 11h4 M9 15h4',
@@ -89,7 +91,9 @@ function nav([section, adminPage='employees']){
      ).join('')}</div>`;
    }
    return link;
- }).join('')+(section==='team'?'<a class="sub on" href="#/team/pathway">Job Pathway Setup</a>':'')+'<div class="help">Need a hand?<br>Contact your training coordinator.<br><a href="#/profile">Get support</a></div>';
+ }).join('')+(section==='team'?'<a class="sub on" href="#/team/pathway">Job Pathway Setup</a>':'')+
+ '<div class="help">Need a hand?<br>Contact your training coordinator.<br><a href="#/profile">Get support</a></div>'+
+ `<a class="nav-link module-switch" href="hr.html">${icon('team')}<span>Open HR Hub</span><span class="module-arrow" aria-hidden="true">↗</span></a>`;
 }
 function signIn(event){
  event.preventDefault();
@@ -143,16 +147,16 @@ function animate(){if(RM)return;const pg=app.querySelector('.page');pg&&pg.anima
  app.querySelectorAll('.ring').forEach(r=>{const p=+r.style.getPropertyValue('--p'),t=r.querySelector('span'),s=performance.now();(function f(n){const k=Math.min(1,(n-s)/900),e=1-Math.pow(1-k,3);r.style.setProperty('--p',p*e);t.textContent=Math.round(p*e)+'%';if(k<1)requestAnimationFrame(f)})(s)})}
 
 const pages={
-dashboard(){const a=[['Company',100,'6 of 6 modules','#/company'],['Safety',50,'3 of 6 modules','#/safety'],['My Job',75,'6 of 8 modules','#/myjob'],['Practice',75,'3 of 4 scenarios','#/practice']];
+dashboard(){const a=[['Company',100,'6 of 6 modules','#/training/company'],['Safety',50,'3 of 6 modules','#/training/safety'],['My Job',75,'6 of 8 modules','#/training/myjob'],['Practice',75,'3 of 4 scenarios','#/practice']];
  return head('Dashboard')+`<div class="hero">
  <div class="hero-copy"><small>Welcome back</small><h3>Good morning, Alex</h3><small>Keep building your skills. You’re making great progress.</small></div>
  <img class="hero-photo" src="building_img.png" alt="CISCAL building exterior" width="1754" height="896">
  </div>
  <h2 class="dashboard-heading">Progress Summary</h2><div class="grid dashboard-progress">${a.map(([label,percent,count,href])=>`<div class="card">
- <h3 class="icon-label">${icon(href.slice(2))}${label}</h3>
+ <h3 class="icon-label">${icon(href.split('/').at(-1))}${label}</h3>
  <div class="row">${ring(percent)}<div><span class="mut small">${count}</span><br><a class="small ${percent===100?'progress-complete':''}" href="${href}">${percent===100?'Completed':'View modules →'}</a></div></div>
  </div>`).join('')}</div>
- <h2 class="dashboard-heading">In Progress</h2><div class="grid g3 dashboard-resume">${[['Company','Company Introduction','2/5 lessons done','#/company'],['Safety','NSW Policies','1/5 lessons done','#/safety'],['Practice','Roleplay Scenarios','0/5 scenarios done','#/practice']].map(([label,title,count,href])=>`<div class="card"><small class="icon-label mut">${icon(href.slice(2))}${label}</small><h3>${title}</h3><p class="mut small">${count}</p><a class="btn s" href="${href}">Resume training</a></div>`).join('')}</div>`},
+ <h2 class="dashboard-heading">In Progress</h2><div class="grid g3 dashboard-resume">${[['Company','Company Introduction','2/5 lessons done','#/training/company'],['Safety','NSW Policies','1/5 lessons done','#/training/safety'],['Practice','Roleplay Scenarios','0/5 scenarios done','#/practice']].map(([label,title,count,href])=>`<div class="card"><small class="icon-label mut">${icon(href.split('/').at(-1))}${label}</small><h3>${title}</h3><p class="mut small">${count}</p><a class="btn s" href="${href}">Resume training</a></div>`).join('')}</div>`},
 profile(){return head('My Profile','Your training details and certificates.')+`<div class="profile-banner">
  <span class="profile-avatar">${icon('profile')}</span>
  <div><h3>Alex Morgan</h3><span class="mut">Employee ID CIS-0142</span></div>
@@ -160,16 +164,23 @@ profile(){return head('My Profile','Your training details and certificates.')+`<
  </div>
  <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Training details</h3>${[['Job pathway','Operations Coordinator'],['Training coordinator','Taylor Wilson']].map(k=>`<div class="kv"><span>${k[0]}</span><span>${k[1]}</span></div>`).join('')}</div><div class="card"><h3>Training summary</h3>${[['Modules completed','18 of 24'],['Certificates earned','2'],['Next due','Safety Module 3 · 17 Dec 2026']].map(k=>`<div class="kv"><span>${k[0]}</span><span>${k[1]}</span></div>`).join('')}</div></div>
  <h2>My certificates</h2>`+T(['Certificate','Reference','Awarded','Status','Action'],[['Company onboarding','CERT-2025-0142','24 Jun 2025',B('Active').replace('Active','Available'),btnA('Download PDF')],['Safety induction','CERT-2025-0098','15 Jun 2025',B('Active').replace('Active','Available'),btnA('Download PDF')]])},
-module(k,p){const m=mods[k];
- if(p[1]!==undefined){const i=+p[1];return `<a class="btn s" href="#/${k}">Back to main page</a><div class="card row between" style="margin:14px 0"><span><b>Module ${i+1} · ${m[i][0]}</b><br><span class="mut small">POL-HR-003 · Version 2.1 · Updated 01 Jun 2025</span></span><span><button class="btn o s" onclick="alert('Prototype: PDF download')">Download PDF</button></span></div>
+training([,section,moduleIndex]){
+ const active=trainingTabs.some(([key])=>key===section)?section:'company';
+ const body=active==='myjob'?pages.myjob():pages.module(active,moduleIndex);
+ return head('Learnings','Browse your company, safety and job training.')+
+   tabs('training',trainingTabs,active)+body;
+},
+module(k,moduleIndex){const m=mods[k];
+ const i=Number(moduleIndex);
+ if(/^\d+$/.test(moduleIndex)&&m[i]){return `<a class="btn s" href="#/training/${k}">Back to ${k==='company'?'Company':'Safety'} modules</a><div class="card row between" style="margin:14px 0"><span><b>Module ${i+1} · ${m[i][0]}</b><br><span class="mut small">POL-HR-003 · Version 2.1 · Updated 01 Jun 2025</span></span><span><button class="btn o s" onclick="alert('Prototype: PDF download')">Download PDF</button></span></div>
  <div class="reader"><div class="doc"><h2>1.0 Quality Policy</h2><h3>1.1 Purpose</h3><p>The executive management of CISCAL Pty Ltd has issued this policy to serve as the foundation for achieving our mission, objectives and quality commitment to employees and customers.</p><p>Sample content for page ${pg}. Replace with your PDF viewer or module content.</p></div>
  <div class="card toc"><b>Table of contents</b><p class="mut small">12 pages · About 20 minutes</p>${toc.map((t,j)=>`<a href="#" class="${j==3?'on':''}">0${j+1} ${t}</a>`).join('')}</div></div>
  <div class="row between" style="margin-top:12px"><button class="btn o s" onclick="pg=Math.max(1,pg-1);route()">Previous</button><span class="mut small">Page ${pg} of 12 · Progress saved automatically</span><button class="btn s" onclick="pg=Math.min(12,pg+1);route()">Next page</button></div>`}
  const done=m.filter(x=>x[3]=='Completed').length;
- return head(k=='company'?'Company Training':'Safety Training','Build a strong foundation in how we work.')+`<div class="row between"><h3>${k=='company'?'Company':'Safety'} training modules</h3><span class="mut small">${done}/6 modules completed</span></div>`+T(['Module','Duration','Completed','Status','Action'],m.map((x,i)=>[`Module ${i+1}: ${x[0]}`,x[1]+' min',x[2]||'–',B(x[3]),`<a class="btn o s" href="#/${k}/${i}">Open</a>`]))},
-myjob(){const r=[['Daily operations checklist','Knowledge check','20 Jun 2025','Completed'],['Quality & service standards','Observation','21 Jun 2025','Completed'],['Systems & data accuracy','Knowledge check','24 Jun 2025','Completed'],['Workflow coordination','Practical task','05 Jul 2025','Not started'],['Escalations & handover','Scenario','05 Jul 2025','Not started']];
- return head('My Job','The skills and knowledge for your role.')+`<div class="card row between"><div><small class="mut">Your job pathway</small><h3 style="font-size:20px;margin:0">Operations Coordinator</h3><span class="mut small">Operations department · Pathway assigned 12 Jun 2025</span></div><span class="mut small">6 of 8 modules complete</span></div><h2>Assessed modules</h2>
- <div class="tools"><input id="q" placeholder="Search module" oninput="filt(this.value)"></div><div id="jt">${jt(r)}</div>`},
+ return `<div class="row between"><h3>${k=='company'?'Company':'Safety'} training modules</h3><span class="mut small">${done}/6 modules completed</span></div>`+T(['Module','Duration','Completed','Status','Action'],m.map((x,i)=>[`Module ${i+1}: ${x[0]}`,x[1]+' min',x[2]||'–',B(x[3]),`<a class="btn o s" href="#/training/${k}/${i}">Open</a>`]))},
+myjob(){
+ return `<div class="card row between"><div><small class="mut">Your job pathway</small><h3 style="font-size:20px;margin:0">Operations Coordinator</h3><span class="mut small">Operations department · Pathway assigned 12 Jun 2025</span></div><span class="mut small">6 of 8 modules complete</span></div><h2>Assessed modules</h2>
+ <div class="tools"><input id="q" placeholder="Search module" oninput="filt(this.value)"></div><div id="jt">${jt(jr)}</div>`},
 practice(){const q=Q[P.i];
  if(P.s=='setup')return head('Practice','Build confidence before it counts.')+`<div class="card"><h3>Workplace practice</h3><p class="mut">Select a scenario and a practice mode. Practice attempts stay separate from your formal assessment results, and you can exit at any time.</p><div class="tools"><label>Scenario<select><option>Handling a customer concern</option></select></label><label>Practice mode<select><option>Knowledge check</option></select></label><button class="btn" onclick="P={s:'q',i:0,a:[]};route()">Start practice</button></div></div>`;
  if(P.s=='q')return head('Practice','Build confidence before it counts.')+`<div class="card"><small class="mut">Scenario: Handling a customer concern · Practice attempts do not affect your formal assessment results.</small></div><div class="card" style="margin-top:12px">${B('In progress')} <small class="mut">Question ${P.i+1} of ${Q.length} · No time limit</small><h3 style="margin-top:10px">${q[0]}</h3>${q[1].map((o,j)=>`<label class="opt ${P.a[P.i]===j?'sel':''}"><input type="radio" name="o" ${P.a[P.i]===j?'checked':''} onchange="P.a[P.i]=${j};route()"> ${o}</label>`).join('')}
@@ -238,7 +249,12 @@ function route(){
    startDemoSession('admin');
    history.replaceState(null,'','#/dashboard');
  }
- const p=(location.hash.slice(2)||'dashboard').split('/'),k=p[0];
+ const p=(location.hash.slice(2)||'dashboard').split('/');
+ if(trainingTabs.some(([key])=>key===p[0])){
+   p.unshift('training');
+   history.replaceState(null,'','#/'+p.join('/'));
+ }
+ const [k]=p;
  const signedIn=Boolean(role);
  $('#sign-in').hidden=signedIn;
  $('.top').hidden=!signedIn;
@@ -254,7 +270,7 @@ function route(){
  nav(p);
  if(need&&role!=need&&!(k=='team'&&role=='Administrator')){app.innerHTML='<div class="page"><h1>Access restricted</h1><p class="lead">Sign out and use a demo account with access to this area.</p></div>';return}
  let out;
- if(k=='company'||k=='safety')out=pages.module(k,p);else if(pages[k])out=pages[k](p);else out=pages.dashboard(p);
+ if(k!=='module'&&Object.hasOwn(pages,k))out=pages[k](p);else out=pages.dashboard(p);
  app.innerHTML=`<div class="page">${out}</div>`;
  window.scrollTo(0,0);if(location.hash!==lastHash){lastHash=location.hash;animate()}}
 const today=new Date();

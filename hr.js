@@ -575,7 +575,7 @@ function render() {
     if (!links.length) return '';
     return `<div class="nav-group"><p>${heading}</p>${links.map(([id,name,glyph]) =>
       `<a class="nav-link${id === 'training' ? ' nav-connected' : ''}" href="${id === 'training' ? signedInTraining() : `#/${id}`}"${key === id ? ' aria-current="page"' : ''}>
-        ${icon(glyph)}<span>${id === 'overview' && view.value === 'employee' ? 'My HR' : name}</span>${id === 'training' ? '<span class="external-arrow" aria-hidden="true">↗</span>' : ''}</a>`).join('')}</div>`;
+        ${icon(glyph)}<span>${id === 'training' ? 'Open Staff Training' : id === 'overview' && view.value === 'employee' ? 'My HR' : name}</span>${id === 'training' ? '<span class="external-arrow" aria-hidden="true">↗</span>' : ''}</a>`).join('')}</div>`;
   }).join('');
   content.innerHTML = `<p id="workflow-notice" class="workflow-notice" tabindex="-1" role="status"${workflowNotice?'':' hidden'}>${workflowNotice}</p>${screens[key](detail)}`;
 }

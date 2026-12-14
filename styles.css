@@ -282,6 +282,24 @@ a {
   font-size: 12px;
 }
 
+.side a.module-switch {
+  margin-top: auto;
+  flex-shrink: 0;
+  border: 1px solid #fff;
+  background: #fff;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.side a.module-switch:hover {
+  background: #e8f0fb;
+  transform: none;
+}
+
+.module-arrow {
+  margin-left: auto;
+}
+
 .help {
   margin-top: 22px;
   background: #ffffff1c;
