@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HR Hub</title>
+  <link rel="stylesheet" href="hr.css">
+  <script src="hr.js" defer></script>
+</head>
+<body>
+  <header class="module-bar">
+    <a class="module-home" href="#/overview" aria-label="CISCAL HR Hub home">
+      <span class="cisc-brand"><img src="ciscal_logo.jpg" width="104" height="35" alt="CISCAL"></span>
+      <span class="module-name"><span data-icon="people"></span>HR Hub</span>
+    </a>
+    <div class="view-picker">
+      <label for="view">Demo view</label>
+      <select id="view">
+        <option value="hr">HR</option>
+        <option value="manager">Manager</option>
+        <option value="employee">Employee</option>
+      </select>
+    </div>
+  </header>
+  <div class="hr-shell">
+    <aside class="sidebar">
+      <nav id="hr-nav" aria-label="HR workspace"></nav>
+    </aside>
+    <main class="workspace">
+      <header class="workspace-header">
+        <h1 id="page-title">HR overview</h1>
+        <div class="filters" id="filters">
+          <label for="company">Company<select id="company"></select></label>
+          <label for="site">Site<select id="site"></select></label>
+          <span class="period"><span data-icon="calendar"></span><time datetime="2026-12">December 2026</time></span>
+        </div>
+      </header>
+      <div id="hr-content"></div>
+    </main>
+  </div>
+</body>
+</html>

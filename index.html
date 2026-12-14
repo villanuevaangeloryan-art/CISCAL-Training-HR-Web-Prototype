@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CISCAL Staff Training</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="sign-in" class="sign-in" aria-labelledby="sign-in-title">
+  <div class="card sign-in-card">
+    <img class="sign-in-logo" src="ciscal_logo.jpg" width="144" height="48" alt="CISCAL">
+    <h1 id="sign-in-title">Staff Training</h1>
+    <p class="mut">Sign in with a demo account to preview the training site.</p>
+    <form id="sign-in-form" method="post">
+      <label class="field" for="username">Username
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label class="field" for="password">Password
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="sign-in-error" role="alert" hidden></p>
+      <button type="submit" class="btn">Sign in</button>
+    </form>
+    <a class="hr-hub-link" href="hr.html">Open HR Hub</a>
+  </div>
+</main>
+<header class="top" hidden>
+  <a class="logo" href="#/dashboard" aria-label="CISCAL dashboard">
+    <img src="ciscal_logo.jpg" width="120" height="40" alt="CISCAL">
+  </a>
+  <span class="app">Staff Training</span>
+  <span class="sp"></span>
+  <span id="date" class="date"></span>
+  <button class="bell" type="button" aria-label="Notifications" aria-controls="notes" aria-expanded="false" onclick="toggleNotes()">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7m4 10a2 2 0 0 0 4 0"/>
+    </svg>
+  </button>
+  <div id="notes" class="pop" hidden>
+    <b>Notifications</b>
+    <p>Training due: Safety Module 3<br><small>Due in 3 days</small></p>
+    <p>New training assigned<br><small>Workplace Conduct &amp; Ethics</small></p>
+  </div>
+  <details class="account-menu">
+    <summary class="who">
+      <span class="who-name">Alex Morgan</span>
+      <span class="who-summary"><span class="who-department">Operations · </span><span id="role-display"></span></span>
+      <svg class="who-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m4 6 4 4 4-4"/>
+      </svg>
+    </summary>
+    <div class="pop account-pop">
+      <a class="btn o s" href="hr.html">Open HR Hub</a>
+      <button id="sign-out" type="button" class="btn o s">Sign out</button>
+    </div>
+  </details>
+</header>
+<div class="shell" hidden>
+  <nav id="nav" class="side" aria-label="Workspace"></nav>
+  <main id="app" tabindex="-1"></main>
+</div>
+<div id="modal" class="modal" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
