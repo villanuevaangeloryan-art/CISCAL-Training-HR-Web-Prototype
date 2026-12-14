@@ -144,7 +144,7 @@ function panel(title, body, intro = '') {
 }
 function table(headers, rows) {
   if (!rows.length) return '<p class="empty-state">No sample records match this view.</p>';
-  return `<div class="table-wrap"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+  return `<div class="table-wrap" role="region" aria-label="HR table" tabindex="0"><table><thead><tr>${headers.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(row => `<tr>${row.map(value => `<td>${value}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function metric(title, value, glyph, trend = '', neutral = false) {
@@ -420,6 +420,16 @@ content.addEventListener('change', event => {
   else return;
   render();
   document.getElementById(event.target.id).focus();
+});
+const workspaceToggle = $('.workspace-toggle');
+workspaceToggle.addEventListener('click', () => {
+  workspaceToggle.setAttribute('aria-expanded', String(workspaceToggle.getAttribute('aria-expanded') === 'false'));
+});
+nav.addEventListener('click', event => {
+  if (event.target.closest('a') && matchMedia('(max-width: 760px)').matches) {
+    workspaceToggle.setAttribute('aria-expanded','false');
+    $('#page-title').focus({preventScroll:true});
+  }
 });
 addEventListener('hashchange', render);
 updateFilters();
